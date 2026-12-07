@@ -1,5 +1,7 @@
 # TicketPlus Gateway
 
+**[Open the live TicketPlus app ↗](https://ticketplus-serverless-ops-fh7d.vercel.app/)**
+
 ### A single front door for trusted service requests
 
 The gateway is the public REST edge: it authenticates protected requests, applies rate limits and forwards traffic to the service responsible for the job.
