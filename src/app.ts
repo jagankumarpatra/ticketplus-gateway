@@ -12,6 +12,8 @@ export function createApp(config: GatewayConfig) {
   app.use(rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: "draft-7", legacyHeaders: false }));
   const userLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false,
     keyGenerator: (_req, res) => String(res.locals.userId) });
+  const supportLimiter = rateLimit({ windowMs: 900_000, limit: 3, standardHeaders: "draft-7", legacyHeaders: false,
+    keyGenerator: (_req, res) => String(res.locals.userId) });
   app.get("/health", async (_req, res) => {
     const targets = [config.bookingUrl, config.realtimeUrl];
     const results = await Promise.all(targets.map(async (target) => {
@@ -22,7 +24,7 @@ export function createApp(config: GatewayConfig) {
   app.use("/api", (req, res, next) => {
     delete req.headers["x-user-id"];
     delete req.headers["x-internal-service-token"];
-    const publicRoute = /^\/auth\/(register|login|guest)$/.test(req.path) ||
+    const publicRoute = /^\/auth\/(register|login|guest|google)$/.test(req.path) ||
       /^\/webhooks\/razorpay\/(test|live)$/.test(req.path) || req.path === "/cron/sweeper" ||
       (req.method === "GET" && (req.path === "/events" || /^\/events\/[a-fA-F0-9]{24}\/seats$/.test(req.path)));
     if (publicRoute) { next(); return; }
@@ -46,7 +48,8 @@ export function createApp(config: GatewayConfig) {
   const ops = proxy(config.opsUrl), booking = proxy(config.bookingUrl);
   app.use((req, res, next) => {
     if (!req.path.startsWith("/api/")) { res.status(404).json({ code: "NOT_FOUND", message: "Not found" }); return; }
-    if (/^\/api\/(payments|webhooks|ai|cron)(\/|$)/.test(req.path)) ops(req, res, next);
+    if (req.path === "/api/support") { supportLimiter(req, res, () => ops(req, res, next)); return; }
+    if (/^\/api\/(payments|webhooks|ai|cron)(\/|$)/.test(req.path) || /^\/api\/bookings\/[a-fA-F0-9]{24}\/receipt\.pdf$/.test(req.path)) ops(req, res, next);
     else booking(req, res, next);
   });
   return app;

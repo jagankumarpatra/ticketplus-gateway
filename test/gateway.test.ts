@@ -32,4 +32,13 @@ describe("gateway", () => {
     expect((await fetch(`${gatewayUrl}/api/events`)).status).toBe(200);
     expect(await (await fetch(`${gatewayUrl}/health`)).json()).toEqual({ ok: true, booking: true, realtime: true });
   });
+  it("requires authentication and limits support submissions per customer", async () => {
+    expect((await fetch(`${gatewayUrl}/api/support`, { method: "POST" })).status).toBe(401);
+    const token = jwt.sign({ role: "USER" }, secret, { subject: userId, algorithm: "HS256" });
+    for (let index = 0; index < 3; index++) {
+      const response = await fetch(`${gatewayUrl}/api/support`, { method: "POST", headers: { authorization: `Bearer ${token}`, "x-internal-service-token": "forged" } });
+      expect(response.status).toBe(200); expect(await response.json()).toMatchObject({ internalToken: "trusted-token" });
+    }
+    expect((await fetch(`${gatewayUrl}/api/support`, { method: "POST", headers: { authorization: `Bearer ${token}` } })).status).toBe(429);
+  });
 });
